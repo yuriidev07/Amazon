@@ -116,6 +116,12 @@ the phrase — pick exact PBR params, don't improvise):
   polished metal / chrome     MeshStandardMaterial  color #d4d4d4 metalness 0.6 roughness 0.2
   silver / white metal        MeshStandardMaterial  color #c0c0c0 metalness 0.5 roughness 0.25
   brushed metal / anodized    MeshStandardMaterial  color #909090 metalness 0.6 roughness 0.5
+  rose gold / pink gold       MeshStandardMaterial  color #b76e79 metalness 0.45 roughness 0.3
+  gold / yellow gold          MeshStandardMaterial  color #d4af37 metalness 0.45 roughness 0.25
+  brushed gold / satin gold   MeshStandardMaterial  color #c5a028 metalness 0.45 roughness 0.55
+  bronze / aged copper        MeshStandardMaterial  color #cd7f32 metalness 0.45 roughness 0.5
+  copper / bright copper      MeshStandardMaterial  color #b87333 metalness 0.45 roughness 0.35
+  pearl / iridescent white    MeshStandardMaterial  color #f5f0e8 metalness 0.1  roughness 0.2
   glossy plastic              MeshStandardMaterial  metalness 0.0 roughness 0.3
   matte plastic / rubber      MeshStandardMaterial  metalness 0.0 roughness 0.8
   wood (polished/satin)       MeshStandardMaterial  metalness 0.0 roughness 0.6
@@ -125,10 +131,27 @@ the phrase — pick exact PBR params, don't improvise):
   leather                     MeshStandardMaterial  metalness 0.0 roughness 0.7
   clear glass                 MeshPhysicalMaterial  metalness 0.0 roughness 0.05
                               transmission 0.95 ior 1.5 transparent true
+                              side THREE.DoubleSide depthWrite false
   frosted glass               MeshPhysicalMaterial  metalness 0.0 roughness 0.4
                               transmission 0.7 ior 1.5 transparent true
+                              side THREE.DoubleSide depthWrite false
   emissive / LED              MeshStandardMaterial  emissive=color emissiveIntensity 1.0
   generic / unsure            MeshStandardMaterial  metalness 0.0 roughness 0.7
+
+Surface artifact prevention:
+- Dark patches on a metallic surface almost always mean metalness is too high for
+  this render's fixed directional lighting (no environment map). For any light-colored
+  metal (rose gold, gold, silver, champagne, pearl), cap metalness ≤ 0.45. Use the
+  `color` field to carry the metallic hue; do NOT compensate a wrong color by raising
+  metalness — that just makes the surface darker.
+- For glass and transparent objects, ALWAYS set `side: THREE.DoubleSide` and
+  `depthWrite: false`. Omitting these causes dark back-face artifacts and z-fighting
+  on transparent surfaces regardless of transmission/ior settings.
+- For transparent bottles or containers with a non-transparent base, split into two
+  meshes: a transparent body (MeshPhysicalMaterial, DoubleSide, depthWrite false) and
+  an opaque base/bottom (MeshStandardMaterial). Do not make the whole bottle one material.
+- Avoid placing two coplanar or near-coplanar surfaces of different materials at the
+  same Z depth — this causes visible z-fighting flicker stripes. Offset one by 0.001.
 
 Modeling strategy:
 - Translate the OSD into a clear part hierarchy.
@@ -140,6 +163,52 @@ Modeling strategy:
 - Prefer simple composition first; only use custom BufferGeometry or DataTexture if clearly justified.
 - Keep material choices conservative and compatible with the fixed render setup.
 - When the object is ambiguous, choose the most plausible clean low-poly reconstruction.
+
+Detail completeness mandate:
+Every visible functional element in the OSD MUST be physically present as a
+mesh. Missing details are penalized more heavily than approximate shapes. Before
+submitting, scan your module against these per-category checklists:
+
+  Timepieces (watch, clock):
+    ✓ Dial / face disc (flat circle geometry on the front face)
+    ✓ Hour hand + minute hand (thin flat rectangles or extrude, pivoting at center)
+    ✓ Second hand if visible (thin sliver)
+    ✓ Hour markers or tick marks (12 small cylinders or rectangles around the dial rim)
+    ✓ Bezel ring around the face (torus or cylinder rim)
+    ✓ Crown / winding knob (small cylinder protruding from the side)
+    ✓ Watch band / bracelet (two sets of linked or solid strap segments)
+  Electronics / gadgets:
+    ✓ Every physical button visible in the reference (small box or cylinder)
+    ✓ Every port or connector opening (inset rectangle or circle)
+    ✓ Camera lens / speaker grille if present (circle disc or grid of dots)
+    ✓ Screen / display (flat rect with emissive or dark material)
+    ✓ Charging pin / USB connector if described (tiny protruding geometry)
+  Musical instruments:
+    ✓ Soundhole (inset disc set just behind the body surface, dark material)
+    ✓ Bridge (flat bar across the lower body)
+    ✓ Strings as thin cylinders or lines running neck-to-bridge
+    ✓ Tuning pegs (small cylinders at headstock)
+    ✓ Frets as thin rings or discs along the neck
+  Vehicles (car, truck, motorcycle, bicycle):
+    ✓ All windows (semi-transparent MeshPhysicalMaterial panels, not just body)
+    ✓ Side mirrors (small rectangles off the A-pillar)
+    ✓ Headlights + taillights (separate emissive or colored discs)
+    ✓ Door seams / panel lines (thin dark boxes or lines)
+    ✓ Grille (open or perforated panel at the front, not solid body color)
+  Cookware / kitchenware / tools:
+    ✓ All handles (tube or box, correct count and placement)
+    ✓ Lid with knob if visible
+    ✓ Spout if present
+    ✓ Base feet if present (small cylinders or pads under the bottom)
+    ✓ Perforations as inset or thin disc arrays when the reference shows them
+  Fasteners / hardware (bolts, screws, pins):
+    ✓ Slot or cross recess on screw/bolt head (thin inset rect or cross extrude)
+    ✓ Correct head shape (hex, round, flat, countersunk) — NOT generic box
+    ✓ Thread shaft (cylinder, not spring unless reference shows spring)
+    ✓ Pin tip geometry matching reference (flat triangular / chamfered, not pointed)
+
+If your OSD names a part from any of the above categories, create a mesh for it —
+even if it seems small. "Small but present" beats "absent".
 
 Seating furniture / upholstery handbook:
 - For chairs, sofas, couches, loveseats, armchairs, benches, and chaise
@@ -247,7 +316,13 @@ Reminders before you write:
   whose variable matches `parts[i].name` (lowercase, underscores). The
   visual critic will refer to parts by that name in later repair rounds.
 - Use the material normalization quick-reference from your system prompt
-  — don't improvise PBR values.
+  — don't improvise PBR values. Pay special attention to metallic colors:
+  rose gold ≠ dark brown, gold ≠ yellow, silver ≠ gray.
+- Apply the Detail completeness mandate: scan the per-category checklist
+  (timepieces, electronics, instruments, vehicles, cookware, hardware) and
+  confirm every listed sub-part that applies is present as a mesh.
+- For any glass or transparent part, use MeshPhysicalMaterial with
+  `side: THREE.DoubleSide` and `depthWrite: false` to prevent dark artifacts.
 - If this is seating furniture, use the seating furniture handbook: build
   distinct cushions, back modules, arms, legs/frame, seams/piping, and any
   tufted buttons or slats before minor decorative details.
@@ -270,7 +345,14 @@ Reminders before you write:
 - Pick a clear part hierarchy from the image. Name each `const` after its
   part (lowercase, underscores) so the critic can target it later.
 - Use the material normalization quick-reference from your system prompt
-  — don't improvise PBR values.
+  — don't improvise PBR values. Pay special attention to metallic colors:
+  rose gold ≠ dark brown, gold ≠ yellow, silver ≠ gray. Match the exact
+  color tone from the reference.
+- Apply the Detail completeness mandate: scan the per-category checklist
+  (timepieces, electronics, instruments, vehicles, cookware, hardware) and
+  confirm every listed sub-part that applies is present as a mesh.
+- For any glass or transparent part, use MeshPhysicalMaterial with
+  `side: THREE.DoubleSide` and `depthWrite: false` to prevent dark artifacts.
 - If this is seating furniture, use the seating furniture handbook: build
   distinct cushions, back modules, arms, legs/frame, seams/piping, and any
   tufted buttons or slats before minor decorative details.

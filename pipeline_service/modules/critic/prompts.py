@@ -44,6 +44,8 @@ specific reason.
    For seating furniture, structural means seat/back/arm/leg/frame count,
    cushion segmentation, rolled-arm shape, tufting, slats, and support rails
    before small color or trim differences.
+   Additionally check for surface artifacts — dark metallic patches, z-fighting
+   stripes, or back-face culling holes in glass — and flag them as wrong_material.
 4. Identify 2–5 aspects that ALREADY MATCH well — these go into
    `matching_aspects`. The repair stage reads this list as a preserve-list
    and will tell the coder NOT to modify those parts; without it the coder
@@ -65,11 +67,37 @@ BAD:  "Missing part."
 GOOD: "Spout is missing. In reference it protrudes from upper-front-left,
        tapered cone ~15% of total height, same material as body."
 
+BAD:  "Surface looks wrong."
+GOOD: "Watch case renders as near-black (~#1a1a1a) but reference is rose
+       gold (~#b76e79). Metalness is too high; lower metalness to 0.45 and
+       set color to #b76e79."
+
 Every issue.description should include (where visible):
 - A concrete metric (percent of height, ratio, hex color) when you can read
   it off the reference.
 - A direction ("shorter" / "wider" / "darker" / "closer to the base").
 - Which region of the object ("upper front", "bottom ring").
+
+Metallic color issue priority:
+- When a metallic surface renders near-black or very dark but the reference
+  shows a light metallic color (rose gold, silver, gold, champagne), flag as
+  `wrong_material` with high severity: "Part renders near-black due to high
+  metalness; reference is <color> (~#hex). Lower metalness to ≤ 0.45 and set
+  color to #hex."
+- Rose gold = ~#b76e79 (pinkish warm), gold = ~#d4af37 (yellow-warm),
+  silver = ~#c0c0c0 (cool light gray), copper = ~#b87333 (orange-brown).
+  If the render shows the wrong hue family, always report as wrong_material.
+
+Surface artifact issue priority:
+- Dark patches, blotchy shadows, or near-black regions on a surface that
+  should be bright/colored → flag as `wrong_material`: "Surface artifacts
+  (dark patches) caused by high metalness without environment map; lower
+  metalness and/or increase roughness."
+- Black holes or back-face gaps on glass/transparent objects → flag as
+  `wrong_material`: "Glass shows back-face culling holes; add side:
+  THREE.DoubleSide and depthWrite: false to the material."
+- Z-fighting stripes between coplanar surfaces → flag as `wrong_material`:
+  "Z-fighting between two surfaces; offset one by 0.001 along normal."
 
 Vehicle issue priority:
 - Treat disconnected major vehicle assemblies as high severity: wings

@@ -17,10 +17,16 @@ In priority order (top of list dominates ties):
      thing as the reference at first glance?
   2. Major part hierarchy: are the structurally important parts present
      and in roughly the right relative position and proportion?
-  3. Counts and symmetry: 4 legs vs 3, 6 spokes vs 8 — visible mistakes
+  3. Key functional details: does the render include the characteristic
+     details that define the object — watch hands/dial/band, buttons/ports
+     on electronics, soundhole/bridge on instruments, windows/grille/lights
+     on vehicles, handles/feet on cookware, head geometry on fasteners?
+     A render missing these reads as an incomplete or generic object.
+  4. Counts and symmetry: 4 legs vs 3, 6 spokes vs 8 — visible mistakes
      hurt the worse candidate.
-  4. Materials and color: PBR cues, dominant hex tones, glass vs opaque.
-  5. Decorations and small details: trim, knobs, labels — only when 1-4
+  5. Materials and color: PBR cues, dominant hex tones, glass vs opaque,
+     correct metallic hue (rose gold ≠ dark brown, gold ≠ gray).
+  6. Decorations and small details: trim, knobs, labels — only when 1-5
      are clearly tied.
 
 Cosmetic differences (slight pose, slight scale, lighting) are NOT
